@@ -1,5 +1,5 @@
 @startuml checkin-process
-title Реєстрація заселення (UC-07)
+title Реєстрація заселення (UC-07: SC-16, SC-17, SC-18)
 
 skinparam shadowing false
 skinparam defaultFontName DejaVu Sans
@@ -12,34 +12,50 @@ skinparam ActivityDiamondBackgroundColor #FEF9C3
 
 |#FAE8FF|Receptionist|
 start
-:Ініціювати заселення за bookingId;
+:registerCheckIn(bookingId);<<output>>
 
-|#E6FFFA|BookingService|
-:Запитати статус бронювання;
-
-|#FFF1E6|Booking|
-:Повернути status;
-
-|BookingService|
-if (status == "confirmed"?) then (ні)
-  |Receptionist|
-  :Показати відмову у заселенні;
+if (BookingService відповів у таймаут?) then (ні / таймаут)
+  :Показати помилку таймауту\n(перевірити статус і повторити);
   stop
 else (так)
-  |Booking|
-  :Повернути період проживання;
+  |#E6FFFA|BookingService|
+  :Прийняти registerCheckIn(bookingId);<<input>>
+  :Викликати getStatus();
+
+  |#FFF1E6|Booking|
+  :Повернути status;
+
   |BookingService|
-  :Отримати поточну дату;
-  if (Поточна дата в межах періоду?) then (ні)
+  if (status == "confirmed"? [REQ-17]) then (ні)
+    :rejected;<<output>>
     |Receptionist|
-    :Показати відмову у заселенні;
+    :Прийняти rejected\n(SC-17: статус не змінено);<<input>>
     stop
   else (так)
-    |Booking|
-    :Змінити статус на "checked_in";
-    |Receptionist|
-    :Показати успішне заселення;
-    stop
+    |BookingService|
+    fork
+      |Booking|
+      :Виконати getPeriod()\n→ check_in, check_out;
+    fork again
+      |BookingService|
+      :Визначити currentDate();
+    end fork
+
+    |BookingService|
+    if (check_in ≤ currentDate < check_out? [REQ-18]) then (ні)
+      :rejected;<<output>>
+      |Receptionist|
+      :Прийняти rejected\n(SC-18: поза періодом);<<input>>
+      stop
+    else (так)
+      |Booking|
+      :Виконати changeStatus("checked_in")\n→ status = "checked_in";
+      |BookingService|
+      :checkedIn;<<output>>
+      |Receptionist|
+      :Прийняти checkedIn\n(SC-16: заселення підтверджено);<<input>>
+      stop
+    endif
   endif
 endif
 
