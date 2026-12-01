@@ -1,0 +1,46 @@
+@startuml checkin-process
+title Реєстрація заселення (UC-07)
+
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam roundCorner 10
+skinparam ArrowColor #1F2937
+skinparam ActivityBorderColor #475569
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityDiamondBorderColor #475569
+skinparam ActivityDiamondBackgroundColor #FEF9C3
+
+|#FAE8FF|Receptionist|
+start
+:Ініціювати заселення за bookingId;
+
+|#E6FFFA|BookingService|
+:Запитати статус бронювання;
+
+|#FFF1E6|Booking|
+:Повернути status;
+
+|BookingService|
+if (status == "confirmed"?) then (ні)
+  |Receptionist|
+  :Показати відмову у заселенні;
+  stop
+else (так)
+  |Booking|
+  :Повернути період проживання;
+  |BookingService|
+  :Отримати поточну дату;
+  if (Поточна дата в межах періоду?) then (ні)
+    |Receptionist|
+    :Показати відмову у заселенні;
+    stop
+  else (так)
+    |Booking|
+    :Змінити статус на "checked_in";
+    |Receptionist|
+    :Показати успішне заселення;
+    stop
+  endif
+endif
+
+@enduml
