@@ -1,0 +1,21 @@
+@startuml component-diagram
+title Hotel-reservation-system: component diagram
+
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+
+component "Web UI" as WebUI
+component "Backend API" as BackendAPI
+component "BookingService" as BookingSvc
+component "CatalogService" as CatalogSvc
+component "Email Service" as EmailExt
+database "Database" as DB
+
+WebUI --> BackendAPI
+BackendAPI --> BookingSvc
+BackendAPI --> CatalogSvc
+BookingSvc --> EmailExt
+BookingSvc --> DB
+CatalogSvc --> DB
+@enduml
