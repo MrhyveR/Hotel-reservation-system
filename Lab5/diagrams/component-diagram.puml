@@ -1,21 +1,50 @@
 @startuml component-diagram
 title Hotel-reservation-system: component diagram
 
+top to bottom direction
 skinparam componentStyle rectangle
 skinparam shadowing false
 skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #1F2937
+skinparam ActorBorderColor #475569
+skinparam ActorBackgroundColor #FFFFFF
+skinparam ComponentBorderColor #475569
+skinparam ComponentBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #475569
+skinparam DatabaseBackgroundColor #FFFFFF
+skinparam RectangleBorderColor #94A3B8
 
-component "Web UI" as WebUI
-component "Backend API" as BackendAPI
-component "BookingService" as BookingSvc
-component "CatalogService" as CatalogSvc
-component "Email Service" as EmailExt
-database "Database" as DB
+actor "Guest, Receptionist,\nAdministrator (Staff)" as Actors
 
-WebUI --> BackendAPI
-BackendAPI --> BookingSvc
-BackendAPI --> CatalogSvc
-BookingSvc --> EmailExt
-BookingSvc --> DB
-CatalogSvc --> DB
+rectangle "Межа системи: Hotel-reservation-system" as Boundary #FFFFFF {
+  component "<b>Web UI</b>\nUC-01 ... UC-12" as WebUI
+  component "<b>Backend API</b>\nвхід для всіх UC" as BackendAPI
+
+  rectangle "Сервісний шар" as Services #F8FAFC {
+    component "<b>CatalogService</b>\nRoomType, Room, Facility\nUC-10, 11, 12 · REQ-23..29" as CatalogSvc
+    component "<b>BookingService</b>\nBooking, Guest\nUC-01..04, 06..09 · REQ-01..19\nSequence sc-16..sc-18 (registerCheckIn)" as BookingSvc
+    component "<b>NotificationService</b>\nBooking, Guest.email\nUC-05 · REQ-20..22 (best-effort)" as NotifSvc
+  }
+
+  component "<b>Data Access</b>\nчитання й запис усіх сутностей ER\n(Guest, RoomType, Room, Facility, Booking)" as DataAccess
+  database "<b>Database</b>\nUNIQUE (Guest.email), UNIQUE (Room.room_number)\nFK: guest_id, room_id, type_id" as DB
+
+  WebUI --> BackendAPI : IRestAPI: дії користувача
+  BackendAPI --> BookingSvc : IBookingService: бронювання, заселення
+  BackendAPI --> CatalogSvc : ICatalogService: керування каталогом
+
+  BookingSvc -left-> CatalogSvc : IRoomCatalog: номери й ціни
+  BookingSvc --> NotifSvc : INotificationPort: підтвердження / скасування
+
+  BookingSvc --> DataAccess : IRepository: читання / запис
+  CatalogSvc --> DataAccess : IRepository: читання / запис
+  DataAccess --> DB : SQL-запити (атомарний REQ-08)
+}
+
+component "<b>Email Service</b>\nзовнішня система · REQ-20..22\nлисти підтвердження й скасування" as EmailExt
+
+Actors --> WebUI : дії користувача
+NotifSvc <-> EmailExt : IEmailAPI: лист / підтвердження
 @enduml
