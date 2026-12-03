@@ -1,20 +1,17 @@
 # DEFENSE - Завдання 5: Архітектура (Component Diagram)
 
-**1. Що згенерував АІ.** Після опису наміру AI поставив 3 уточнювальні питання (межі зовнішніх сервісів за Lab 2, поділ сервісного шару, компактний стиль PlantUML `componentStyle rectangle`), згенерував діаграму, а після мого аудиту й уточнення критеріїв `A2..A4` у `spec.md` перегенерував компактну діаграму. Промпти та відповіді: `Lab5/AI/1-prompt.md`, `Lab5/AI/2-prompt.md`.
+**1. Що згенерував AI.** Після опису наміру AI поставив 3 уточнювальні питання (межі зовнішніх сервісів за Lab 2, поділ сервісного шару, компактний стиль PlantUML `componentStyle rectangle`), згенерував діаграму, а після мого аудиту й уточнення критеріїв `A2..A4` у `spec.md` перегенерував компактну діаграму. Промпти та відповіді: `Lab5/AI/1-prompt.md`, `Lab5/AI/2-prompt.md`.
 
 **2. Топ-3 розбіжності, які я знайшов і виправив (spec.md ↔ вихід AI):**
 
-| # | Що було не так (проти якого пункту `spec.md`) | Мій слід (промпт / фідбек / дод. spec) | Виправлення (коміт) |
+| # | Що було не так (проти якого пункту spec.md) | Мій слід (промпт / фідбек / дод. spec) | Виправлення (коміт) |
 |---|---|---|---|
-| 1 | Відсутня `Межа системи` і `Сервісний шар`, вхідний вузол акторів (`A2`) | `Lab5/AI/2-prompt.md` · уточнено `A2` у `Lab5/spec.md` | `c6da0fc` |
-| 2 | Прямі звернення до `Database` і зовнішнього `Email Service` без `Data Access`, `NotificationService` та імен інтерфейсів (`A3`) | `Lab5/AI/2-prompt.md` · уточнено `A3` у `Lab5/spec.md` | `c6da0fc` |
-| 3 | У блоках відсутнє трасування до ER Lab 1, `UC-01..12`, `REQ-01..29`, `sc-16..sc-18` та `UNIQUE`/`FK` у БД (`A4`) | `Lab5/AI/2-prompt.md` · уточнено `A4` у `Lab5/spec.md` | `c6da0fc` |
+| 1 | Відсутня `Межа системи`, `Сервісний шар`, вузла акторів (`A2`); додано `<<external>>` для `Email Service` | `AI/2-prompt.md` · уточнено `A2` у `spec.md` | `c6da0fc` · `634eeb8` |
+| 2 | Виклики в обхід `Data Access` / `NotificationService`, інтерфейсі підписані однаково на всіх стрілках (`A3`); lollipop лише на межі, пунктир усередині | `AI/2-prompt.md` · `AI/3-prompt.md` · переписано `A3` у `spec.md` · `adr/0004` | `c6da0fc` · `634eeb8` · `75639a4` |
+| 3 | Немає трасування в блоках (`A4`); виправлено `REQ-28` (`BookingService`, не `CatalogService`) | `AI/2-prompt.md` · `AI/3-prompt.md` · уточнено `A4` у `spec.md` | `c6da0fc` · `634eeb8` |
 
-**3. Ключові рішення:**
-- **Шаруватий модульний моноліт із 3 сервісами** (`BookingService`, `CatalogService`, `NotificationService`) та єдиним `Data Access` - забезпечує атомарність `REQ-08` і пряму відповідність до `BookingService` із Lab 3 (`Lab5/adr/0001-modular-monolith-and-service-split.md`).
-- **Свідоме виключення `Payment Gateway` та `OAuth2`** - відповідає межам системи, зафіксованим у `Lab2/spec.md`, без вигадування нетрасованих модулів (`Lab5/adr/0002-scope-exclusions-payment-and-auth.md`).
-- **Компактний PlantUML (`componentStyle rectangle`) + ізоляція `Email Service` через `NotificationService`** - діаграма компактна, має стек із Lab 3-Lab 4 та ізолює best-effort логіку `REQ-22` (`Lab5/adr/0003-plantuml-compact-layout-and-email-port.md`).
+Усі три - у вході, а не вина AI: першій `spec` бракувало вимог, а `REQ-28` вона помилково віднесла до `CatalogService`; тому виправлено зміною `spec.md`, а не ручним патчем `.puml`.
 
-**4. Перевірка та інтеграція ланцюга моделей (Lab 1–Lab 5):**
-- **Узгодженість моделей (`Lab5/audit.md`):** сутності Lab 1 (`Guest`, `RoomType`, `Room`, `Facility`, `Booking`) і правила унікальності (`UNIQUE (Guest.email)`, `UNIQUE (Room.room_number)`) реалізовані в `Database` через `Data Access`; сценарії `UC-01`…`UC-12` і `REQ-01`…`REQ-29` розподілені між `BookingService`, `CatalogService` та `NotificationService`; контракт Lab 3 (`sc-16`…`sc-18`, `registerCheckIn`) зафіксований у `BookingService`.
-- **Відтворюваність рендеру:** `plantuml Lab5/diagrams/component-diagram.puml` -> читабельний `Lab5/diagrams/diagram.png`.
+**3. Ключове рішення:** шаруватий модульний монолвт із 3 сервісами та єдиним `Data Access` (`adr/0001`); контракти-lollipop лише на межі системи (`IRestAPI`, `IEmailAPI`), решта - пунктир (`adr/0004`). Альтернатива: окремий сервіс на кожен `UC` (відхилено: 12 сервісів не вміщаються на 1 екран, дублюють доступ до сутностей), усі 7 інтерфейсів як lollipop (відхилено: 2+ екрани). Тому: компактна діаграма, але виділення сервісів пізніше піде за вже наявними контрактами.
+
+**4. Перевірка.** Узгодженість з Lab 1-Lab 4: матриця трасування в `Lab5/audit.md` (сутності ER, `UC-01..12`, `REQ-01..29` без нетрасованих, `sc-16..18`, `UC-07` через `IRestAPI` → `IBookingService`). Відтвореня: `plantuml Lab5/diagrams/component-diagram.puml` -> `diagram.png`.
