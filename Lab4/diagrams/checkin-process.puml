@@ -1,0 +1,52 @@
+@startuml checkin-process
+title Реєстрація заселення (UC-07: SC-16, SC-17, SC-18)
+
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam roundCorner 10
+skinparam ArrowColor #1F2937
+skinparam ActivityBorderColor #475569
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityDiamondBorderColor #475569
+skinparam ActivityDiamondBackgroundColor #FEF9C3
+
+|#FAE8FF|Receptionist|
+start
+:registerCheckIn(bookingId);<<output>>
+
+fork
+  |#E6FFFA|BookingService|
+  :Прийняти registerCheckIn(bookingId);<<input>>
+  :Перевірити статус бронювання;
+
+  if (status == "confirmed"? [REQ-17]) then (ні)
+    :rejected;<<output>>
+    |Receptionist|
+    :Прийняти rejected\n(SC-17: статус не змінено);<<input>>
+    stop
+  else (так)
+    |BookingService|
+    :Отримати період проживання\nта поточну дату;
+
+    if (check_in ≤ currentDate < check_out? [REQ-18]) then (ні)
+      :rejected;<<output>>
+      |Receptionist|
+      :Прийняти rejected\n(SC-18: поза періодом);<<input>>
+      stop
+    else (так)
+      |BookingService|
+      :Зафіксувати заселення\n(status = "checked_in");
+      :checkedIn;<<output>>
+      |Receptionist|
+      :Прийняти checkedIn\n(SC-16: заселення підтверджено);<<input>>
+      stop
+    endif
+  endif
+fork again
+  |Receptionist|
+  :Минув час очікування відповіді\n(подія часу: таймаут);
+  :Показати помилку таймауту\n(перевірити статус бронювання\nі лише тоді повторити);
+  stop
+end fork
+
+@enduml
