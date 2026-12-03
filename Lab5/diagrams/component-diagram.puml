@@ -1,0 +1,71 @@
+@startuml component-diagram
+title Hotel-reservation-system: component diagram
+
+top to bottom direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #1F2937
+skinparam ActorBorderColor #475569
+skinparam ActorBackgroundColor #FFFFFF
+skinparam ComponentBorderColor #475569
+skinparam ComponentBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #475569
+skinparam DatabaseBackgroundColor #FFFFFF
+skinparam RectangleBorderColor #94A3B8
+skinparam InterfaceBorderColor #475569
+skinparam InterfaceBackgroundColor #FFFFFF
+skinparam component<<external>> {
+  BackgroundColor #E5E7EB
+  BorderColor #475569
+  StereotypeFontSize 10
+}
+
+actor "Guest, Receptionist,\nAdministrator (Staff)" as Actors
+
+rectangle "Межа системи: Hotel-reservation-system" as Boundary #FFFFFF {
+  component "<b>Web UI</b>\nUC-01 ... UC-12" as WebUI
+
+  interface "IRestAPI" as IRestAPI
+
+  component "<b>Backend API</b>\nвхід для всіх UC" as BackendAPI {
+    portin HTTP_in
+  }
+
+  rectangle "Сервісний шар" as Services #F8FAFC {
+    component "<b>CatalogService</b>\nRoomType, Room, Facility\nUC-10, 11, 12 · REQ-23..27, 29" as CatalogSvc
+    component "<b>BookingService</b>\nBooking, Guest\nUC-01..04, 06..09 · REQ-01..19, 28\nSequence sc-16..sc-18 (registerCheckIn)\nActivity checkin-process (UC-07)" as BookingSvc
+    component "<b>NotificationService</b>\nBooking, Guest.email, Room.room_number\nUC-05 · REQ-20..22 (best-effort)" as NotifSvc {
+      portout email_out
+    }
+  }
+
+  component "<b>Data Access</b>\nчитання й запис усіх сутностей ER\n(Guest, RoomType, Room, Facility, Booking)" as DataAccess
+  database "<b>Database</b>\nUNIQUE (Guest.email), UNIQUE (Room.room_number)\nFK: guest_id, room_id, type_id" as DB
+}
+
+interface "IEmailAPI" as IEmailAPI
+component "<b>Email Service</b>\nзовнішня система · REQ-20..22\nлисти підтвердження й скасування" <<external>> as EmailExt
+
+' Вхід: актор -> Web UI -> контракт IRestAPI (lollipop у Backend API)
+Actors -down-> WebUI
+WebUI .down.> IRestAPI
+HTTP_in -up- IRestAPI
+
+' Внутрішні залежності: у ряд Catalog <- Booking -> Notification (без перетинів)
+BackendAPI ..> CatalogSvc : ICatalogService
+BackendAPI ..> BookingSvc : IBookingService
+BookingSvc .left.> CatalogSvc : IRoomCatalog
+BookingSvc .right.> NotifSvc : INotificationPort
+
+' Сервіси -> Data Access без контракту; Notification до БД не звертається
+CatalogSvc ..> DataAccess
+BookingSvc ..> DataAccess
+DataAccess -down-> DB : SQL (REQ-08)
+
+' Зовнішній контракт: Email Service надає IEmailAPI, NotificationService залежить
+email_out .right.> IEmailAPI
+IEmailAPI -right- EmailExt
+@enduml
